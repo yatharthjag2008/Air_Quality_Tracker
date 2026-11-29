@@ -12,13 +12,15 @@ When you run the program, it goes through these steps:
 - Find your location: It sends a request to IP-API, which uses your IP address to estimate where you are. Gson reads the reply and pulls out your city, latitude, and longitude.
 - Get the air quality: It sends those coordinates to the Open Meteo Air Quality API and asks for the current US Air Quality Index (AQI). Gson reads the AQI number out of the reply.
 - Ask for your warning level: It shows what each AQI range means (Good, Moderate, Unhealthy, and so on) and asks you to pick a number from 0 to 500. If you type something that isn't a whole number, or it's out of range, it keeps asking.
+- Ask about your activity: It asks how active you'll be outside (light, moderate, or intense) and whether you're sensitive to air pollution (y or n). It keeps asking until it gets a valid answer to each.
 - Compare and respond: 
    - If the AQI is above your level, you get a warning with the AQI category and a health tip for that range.
    - If it's at or below your level, it tells you the air is currently safe.
+- Give advice: It finishes with advice based on the AQI, your activity level, and whether you're sensitive. Harder activity and being sensitive both lower the AQI it considers fine, so the advice gets more careful.
 
 If either web request fails (for example, no internet), or a reply comes back without the data the program needs, it prints a clear error and exits. It doesn't crash.
 
-![System Diagram](System_Diagram.png)
+![System Diagram](updated_System_Diagram.png)
 
 ## How to set it up
 
@@ -32,7 +34,7 @@ If either web request fails (for example, no internet), or a reply comes back wi
 - Compile the program: javac -cp lib/gson-2.13.1.jar -d out AirQualityAlert.java
 - Run it on Mac or Linux: java -cp out:lib/gson-2.13.1.jar AirQualityAlert
 - Run it on Windows: java -cp "out;lib/gson-2.13.1.jar" AirQualityAlert
-- When it asks, type a warning level from 0 to 500 and press Enter
+- When it asks, type a warning level from 0 to 500, your activity level (light, moderate, or intense), and y or n for whether you're sensitive to air pollution
 
 Example run (warning):
 
@@ -48,14 +50,26 @@ Example run (warning):
 - Input: abc
 - Program: Please enter a whole number, like 100.
 - Input: 30
+- Program: How active will you be outside? (light/moderate/intense)
+- Input: run
+- Program: Please type light, moderate, or intense.
+- Input: intense
+- Program: Are you sensitive to air pollution, like with asthma? (y/n)
+- Input: y
 - Program: Warning: The air is Good (AQI 42), which is above your warning level of 30.
 - Program: Tip: The air is still good, so it's fine to be active outside.
+- Program: Advice: The air should be fine for intense activity outside.
 
 Example run (safe):
 
 - Input: 100
+- Input: moderate
+- Input: n
 - Program: Safe: The air is Good (AQI 42), which is at or below your warning level of 100.
+- Program: Advice: The air should be fine for moderate activity outside.
 
+
+  
 ## Roadmap
 
 - [x] Detect the user's approximate location using IP-API
@@ -64,8 +78,8 @@ Example run (safe):
 - [x] Let the user choose a warning level and show a warning and health tip when the air is worse
 - [x] Handle basic errors like no internet connection or invalid input
 - [x] Add JUnit tests
+- [x] Give advice based on the user's planned activity and sensitivity to air pollution
 - [ ] Look up air quality for any location by name, not just the user's own
-- [ ] Give advice based on the user's planned activity and sensitivity to air pollution
 - [ ] Include weather and temperature details along with the air quality reading
 - [ ] Show tomorrow's air quality forecast so users can plan ahead
 
