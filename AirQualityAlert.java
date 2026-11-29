@@ -34,6 +34,8 @@ public class AirQualityAlert {
         IO.println("Current US AQI: " + aqi);
 
         int warningLevel = askWarningLevel();
+        String activity = askActivityLevel();
+        boolean sensitive = askSensitive();
 
         boolean aboveWarningLevel = isAboveWarningLevel(aqi, warningLevel);
 
@@ -42,6 +44,8 @@ public class AirQualityAlert {
         } else {
             showSafe(aqi, warningLevel);
         }
+
+        IO.println("Advice: " + activityAdvice(aqi, activity, sensitive));
     }
 
     // gets the user's location from the ip-api.com API
@@ -178,6 +182,72 @@ public class AirQualityAlert {
             } catch (NumberFormatException e) {
                 IO.println("Please enter a whole number, like 100.");
             }
+        }
+    }
+
+    // Asks how active the user will be and keeps asking until they type light, moderate, or intense
+    public static String askActivityLevel() {
+        while (true) {
+            String input = IO.readln("How active will you be outside? (light/moderate/intense): ");
+
+            if (input == null) {
+                IO.println("Error: No activity level was entered");
+                System.exit(1);
+            }
+
+            String activity = input.strip().toLowerCase();
+
+            if (activity.equals("light") || activity.equals("moderate") || activity.equals("intense")) {
+                return activity;
+            }
+
+            IO.println("Please type light, moderate, or intense.");
+        }
+    }
+
+    // Asks if the user is sensitive to air pollution and keeps asking until they type y or n
+    public static boolean askSensitive() {
+        while (true) {
+            String input = IO.readln("Are you sensitive to air pollution, like with asthma? (y/n): ");
+
+            if (input == null) {
+                IO.println("Error: No answer was entered");
+                System.exit(1);
+            }
+
+            String answer = input.strip().toLowerCase();
+
+            if (answer.equals("y")) {
+                return true;
+            } else if (answer.equals("n")) {
+                return false;
+            }
+
+            IO.println("Please type y or n.");
+        }
+    }
+
+    // Gives advice based on the AQI, how active the user will be, and if they're sensitive
+    public static String activityAdvice(int aqi, String activity, boolean sensitive) {
+        // the highest AQI that is fine for each activity level
+        int limit = 200;
+        if (activity.equals("moderate")) {
+            limit = 150;
+        } else if (activity.equals("intense")) {
+            limit = 100;
+        }
+
+        // sensitive people should be more careful, so lower the limit
+        if (sensitive) {
+            limit = limit - 50;
+        }
+
+        if (aqi <= limit) {
+            return "The air should be fine for " + activity + " activity outside.";
+        } else if (aqi <= limit + 50) {
+            return "Take it easier: shorten your " + activity + " activity outside or take more breaks.";
+        } else {
+            return "Move your " + activity + " activity indoors or save it for another day.";
         }
     }
 

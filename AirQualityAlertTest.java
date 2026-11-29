@@ -22,4 +22,18 @@ class AirQualityAlertTest {
     void isAboveWarningLevelWorks() {
         assertFalse(AirQualityAlert.isAboveWarningLevel(100, 100));
     }
+
+    // Good air is fine for everyone, even a sensitive person doing intense activity
+    @Test
+    void activityAdviceGoodAirIsFine() {
+        assertEquals("The air should be fine for intense activity outside.",
+                AirQualityAlert.activityAdvice(40, "intense", true));
+    }
+
+    // An AQI of 120 is fine for most people doing moderate activity, but a sensitive person should take it easier
+    @Test
+    void activityAdviceSensitiveIsMoreCareful() {
+        assertEquals("Take it easier: shorten your moderate activity outside or take more breaks.",
+                AirQualityAlert.activityAdvice(120, "moderate", true));
+    }
 }
