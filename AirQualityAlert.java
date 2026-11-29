@@ -150,8 +150,17 @@ public class AirQualityAlert {
 
     // Asks for an AQI warning level and keeps asking until it gets a whole number from 0 to 500
     public static int askWarningLevel() {
+        IO.println("Pick the AQI level you want to be warned above.");
+        IO.println("You can enter any whole number from 0 to 500. Here's what the ranges mean:");
+        IO.println("  0 - 50    = Good");
+        IO.println("  51 - 100  = Moderate");
+        IO.println("  101 - 150 = Unhealthy for Sensitive Groups");
+        IO.println("  151 - 200 = Unhealthy");
+        IO.println("  201 - 300 = Very Unhealthy");
+        IO.println("  301 - 500 = Hazardous");
+
         while (true) {
-            String input = IO.readln("Warn me when the AQI is above (0 - 500): ");
+            String input = IO.readln("Your warning level (0 - 500): ");
 
             if (input == null) {
                 IO.println("Error: No warning level was entered");
