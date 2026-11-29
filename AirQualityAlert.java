@@ -9,7 +9,9 @@ import com.google.gson.annotations.SerializedName;
 
 public class AirQualityAlert {
 
-    
+    // If a server hasn't answered in 10 seconds, it's probably down or the internet is out.
+    // Giving up then is better than leaving the user staring at a frozen screen.
+    // Each request below uses the same 10 seconds as its limit for getting an answer back.
     private static final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -18,12 +20,12 @@ public class AirQualityAlert {
 
     record Location(String status, String message, String city, double lat, double lon) {}
 
+    // usAqi is an Integer instead of an int so a missing reading comes through as null and we can catch it.
+    // An int would quietly turn a missing reading into 0, which looks like perfectly clean air.
     record CurrentReading(@SerializedName("us_aqi") Integer usAqi) {}
 
     record AirQuality(CurrentReading current) {}
 
-
-    // main method
     public static void main(String[] args) {
         String locationJson = getUserLocation();
         Location location = parseCoordinates(locationJson);
@@ -48,9 +50,10 @@ public class AirQualityAlert {
         IO.println("Advice: " + activityAdvice(aqi, activity, sensitive));
     }
 
-    // gets the user's location from the ip-api.com API
+    // Finds roughly where the user is from their IP address, so they never have to type in a location
     public static String getUserLocation() {
         try {
+            // IP-API's free plan only works over http, not https, so this link can't be a secure one
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("http://ip-api.com/json/?fields=status,message,city,lat,lon"))
                     .timeout(Duration.ofSeconds(10))
@@ -68,14 +71,19 @@ public class AirQualityAlert {
             return response.body();
 
         } catch (Exception e) {
-            IO.println("Error: Could not get your location - " + e.getMessage());
+            // e.getMessage() is sometimes null, so we show the kind of error instead, which is never empty.
+            // Without a location there's nothing else the program can do, so it stops here instead of retrying.
+            // If the internet is out, trying again right away won't help, and the user can just run it again.
+            IO.println("Error: Could not get your location (" + e.getClass().getSimpleName()
+                    + "). Check your internet connection and try again.");
             System.exit(1);
-            return null; 
+            return null;
         }
     }
 
 
-    // parses the JSON from the location API and returns a locatiion object
+    // Turns the location reply into a Location object.
+    // If the lookup failed, it stops here so we never ask for the air quality at a made-up spot.
     public static Location parseCoordinates(String json) {
        
         Location location = gson.fromJson(json, Location.class);
@@ -96,7 +104,8 @@ public class AirQualityAlert {
 
     }
 
-    // gets the air quality JSON from the Open-Meteo API
+    // Asks Open-Meteo for the air quality right where the user is.
+    // We use Open-Meteo because it's free and doesn't need an API key.
     public static String fetchAirQuality(double lat, double lon) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
@@ -117,13 +126,17 @@ public class AirQualityAlert {
             return response.body();
 
         } catch (Exception e) {
-            IO.println("Error: Could not get the air quality - " + e.getMessage());
+            // Same idea as in getUserLocation: show the kind of error, since the message can be null,
+            // and stop instead of retrying.
+            IO.println("Error: Could not get the air quality (" + e.getClass().getSimpleName()
+                    + "). Check your internet connection and try again.");
             System.exit(1);
             return null;
         }
     }
 
-    // parses the JSON from the air quality API and returns the aqi
+    // Pulls the AQI number out of the reply. If any part of it is missing, it stops with a clear message,
+    // because guessing a number could end up telling someone that bad air is safe.
     public static int parseAqi(String json) {
         AirQuality airQuality = gson.fromJson(json, AirQuality.class);
 
@@ -135,7 +148,7 @@ public class AirQualityAlert {
         return airQuality.current().usAqi();
     }
 
-    // Turns a US AQI number into the EPA's category name
+    // Uses the EPA's official cutoffs, so the words match what people see in weather apps and on the news
     public static String describeAqi(int aqi) {
         if (aqi <= 50) {
             return "Good";
@@ -152,7 +165,8 @@ public class AirQualityAlert {
         }
     }
 
-    // Asks for an AQI warning level and keeps asking until it gets a whole number from 0 to 500
+    // Everyone handles bad air differently, so the user picks their own warning level.
+    // It keeps asking until it gets a whole number from 0 to 500, since that's the whole AQI scale.
     public static int askWarningLevel() {
         IO.println("Pick the AQI level you want to be warned above.");
         IO.println("You can enter any whole number from 0 to 500. Here's what the ranges mean:");
@@ -185,7 +199,8 @@ public class AirQualityAlert {
         }
     }
 
-    // Asks how active the user will be and keeps asking until they type light, moderate, or intense
+    // Harder exercise means breathing in more air, so how active the user will be changes the advice.
+    // It keeps asking until they type light, moderate, or intense.
     public static String askActivityLevel() {
         while (true) {
             String input = IO.readln("How active will you be outside? (light/moderate/intense): ");
@@ -205,7 +220,8 @@ public class AirQualityAlert {
         }
     }
 
-    // Asks if the user is sensitive to air pollution and keeps asking until they type y or n
+    // People with asthma or heart or lung problems feel bad air sooner, so their advice needs to be more careful.
+    // It keeps asking until they type y or n.
     public static boolean askSensitive() {
         while (true) {
             String input = IO.readln("Are you sensitive to air pollution, like with asthma? (y/n): ");
@@ -227,9 +243,10 @@ public class AirQualityAlert {
         }
     }
 
-    // Gives advice based on the AQI, how active the user will be, and if they're sensitive
+    // A walk and a run in the same air are very different, so the advice fits the person, not just the AQI
     public static String activityAdvice(int aqi, String activity, boolean sensitive) {
-        // the highest AQI that is fine for each activity level
+        // The highest AQI that's still fine for each activity level. It's lower for harder activity
+        // because you breathe in more air when you push yourself.
         int limit = 200;
         if (activity.equals("moderate")) {
             limit = 150;
@@ -237,7 +254,7 @@ public class AirQualityAlert {
             limit = 100;
         }
 
-        // sensitive people should be more careful, so lower the limit
+        // Sensitive people feel bad air sooner, so their limit is lower
         if (sensitive) {
             limit = limit - 50;
         }
@@ -251,26 +268,27 @@ public class AirQualityAlert {
         }
     }
 
-    // Returns true when the current AQI is above the user's warning level
+    // This uses > instead of >= so the warning only shows once the air is actually worse than the user's level.
+    // An AQI right at their level is what they said they're okay with.
     public static boolean isAboveWarningLevel(int aqi, int warningLevel) {
         return aqi > warningLevel;
     }
 
 
-    // shows the air quality is not safe according to the user's warning level
+    // Adds a health tip to the warning, because just saying the air is bad doesn't tell the user what to do about it
     public static void showWarning(int aqi, int warningLevel) {
         IO.println("Warning: The air is " + describeAqi(aqi) + " (AQI " + aqi
                 + "), which is above your warning level of " + warningLevel + ".");
         IO.println("Tip: " + healthTip(aqi));
     }
 
-    // shows the air quality is safe according to the user's warning level
+    // Says so when the air is fine too, so the user isn't left wondering if the check even ran
     public static void showSafe(int aqi, int warningLevel) {
         IO.println("Safe: The air is " + describeAqi(aqi) + " (AQI " + aqi
                 + "), which is at or below your warning level of " + warningLevel + ".");
     }
 
-    // Based on aqi, displays the appropriate health tip
+    // The tips follow the EPA's advice for each category, so they get stronger as the air gets worse
     public static String healthTip(int aqi) {
         if (aqi <= 50) {
             return "The air is still good, so it's fine to be active outside.";
@@ -286,6 +304,4 @@ public class AirQualityAlert {
             return "Stay indoors and avoid all activity outside.";
         }
     }
-
-
-    }
+}
